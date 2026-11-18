@@ -21,7 +21,7 @@ import redis.asyncio as aioredis
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.redis import get_redis
+from app.core.redis import JOB_QUEUE_KEY, get_redis
 from app.models.job import Job, JobStatus as JobStatusEnum, SourceType, ReadingDepth
 from app.schemas.job import (
     JobCreate,
@@ -52,7 +52,8 @@ ALLOWED_CONTENT_TYPES = {
     "audio/flac",
 }
 
-REDIS_JOB_QUEUE = "vidbrief:job_queue"
+# Kept as an alias for the shared queue key defined in app.core.redis.
+REDIS_JOB_QUEUE = JOB_QUEUE_KEY
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────

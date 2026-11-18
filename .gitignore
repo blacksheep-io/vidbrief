@@ -52,3 +52,12 @@ volumes/
 # Misc
 *.log
 *.zip
+
+# Build / test artifacts (kept at repo root for sandboxed environments)
+/dist/
+.tsbuildinfo/
+.vite-cache/
+.pytest_cache/
+.pytest-tmp/
+vidbrief-tmp-*/
+node-compile-cache/

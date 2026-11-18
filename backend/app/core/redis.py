@@ -8,6 +8,11 @@ import redis.asyncio as aioredis
 
 from app.core.config import settings
 
+# ── Queue key ─────────────────────────────────────────────────────────────
+# Shared between the API (producer, app.api.jobs) and the worker (consumer,
+# app.workers.worker). Payload is JSON: {"job_id": "...", "enqueued_at": "..."}
+JOB_QUEUE_KEY = "vidbrief:job_queue"
+
 # ── Connection pool ──────────────────────────────────────────────────────
 redis_pool = aioredis.ConnectionPool.from_url(
     settings.REDIS_URL,

@@ -9,7 +9,7 @@ services:
       - "5432:5432"
     environment:
       POSTGRES_USER: vidbrief
-      POSTGRES_PASSWORD: vidbrief
+      POSTGRES_PASSWORD: vidbrief_pass
       POSTGRES_DB: vidbrief
     volumes:
       - postgres_data:/var/lib/postgresql/data

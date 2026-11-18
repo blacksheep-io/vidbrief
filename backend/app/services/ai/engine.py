@@ -464,6 +464,11 @@ CHUNK ANALYSES TO SYNTHESIZE:
         for line in markdown.split('\n'):
             if line.startswith('## '):
                 if current_section:
+                    # Close the open subsection before closing its section,
+                    # otherwise subsections at section boundaries are lost.
+                    if current_subsection:
+                        current_section.subsections.append(current_subsection)
+                        current_subsection = None
                     sections.append(current_section)
                 current_section = DocumentSection(
                     title=line[3:].strip(),

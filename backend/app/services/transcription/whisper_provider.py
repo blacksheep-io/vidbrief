@@ -2,6 +2,7 @@
 VidBrief - Whisper Audio Transcription Provider
 Uses faster-whisper for local audio/video transcription.
 """
+import asyncio
 import logging
 import os
 import subprocess
@@ -9,7 +10,12 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from .base import ExtractionProvider, TranscriptResult, TranscriptSegment, TranscriptFormat
+from ..extraction.base import (
+    ExtractionProvider,
+    TranscriptFormat,
+    TranscriptResult,
+    TranscriptSegment,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +92,9 @@ class WhisperProvider(ExtractionProvider):
             temp_audio.close()
             
             try:
-                self._extract_audio(str(source_path), temp_audio.name)
+                await asyncio.to_thread(
+                    self._extract_audio, str(source_path), temp_audio.name
+                )
                 audio_path = temp_audio.name
             except Exception as e:
                 if os.path.exists(temp_audio.name):
@@ -94,42 +102,34 @@ class WhisperProvider(ExtractionProvider):
                 raise RuntimeError(f"Failed to extract audio: {e}")
         
         try:
-            model = self._get_model()
-            
             language = kwargs.get('language')
             # None means auto-detect
             
             logger.info(f"Transcribing: {source_path.name}")
-            
-            segments_gen, info = model.transcribe(
-                audio_path,
-                language=language if language != 'auto' else None,
-                beam_size=5,
-                best_of=5,
-                word_timestamps=False,
-                vad_filter=True,
-                vad_parameters=dict(
-                    min_silence_duration_ms=500,
-                    speech_pad_ms=200,
-                ),
+
+            # faster-whisper is CPU/GPU bound and blocks; run it in a worker thread
+            # so the async event loop stays responsive.
+            segments_data, info_dict = await asyncio.to_thread(
+                self._transcribe_sync, audio_path, language
             )
-            
-            segments = []
-            for seg in segments_gen:
-                segments.append(TranscriptSegment(
-                    start_time=seg.start,
-                    end_time=seg.end,
-                    text=seg.text.strip(),
-                    language=info.language,
-                ))
-            
+
+            segments = [
+                TranscriptSegment(
+                    start_time=start,
+                    end_time=end,
+                    text=text,
+                    language=info_dict["language"],
+                )
+                for start, end, text in segments_data
+            ]
+
             full_text = ' '.join(seg.text for seg in segments)
-            duration = info.duration if hasattr(info, 'duration') else (
+            duration = info_dict.get("duration") or (
                 segments[-1].end_time if segments else 0.0
             )
-            
-            detected_language = info.language
-            language_probability = info.language_probability
+
+            detected_language = info_dict["language"]
+            language_probability = info_dict.get("language_probability", 0.0)
             
             logger.info(
                 f"Transcription complete: {len(segments)} segments, "
@@ -162,6 +162,42 @@ class WhisperProvider(ExtractionProvider):
             if temp_audio and os.path.exists(temp_audio.name):
                 os.unlink(temp_audio.name)
     
+    def _transcribe_sync(
+        self, audio_path: str, language: Optional[str]
+    ) -> tuple[list[tuple[float, float, str]], dict]:
+        """Run the blocking faster-whisper transcription.
+
+        Called via ``asyncio.to_thread`` so the event loop stays free.
+        Returns ([(start, end, text), ...], info_dict).
+        """
+        model = self._get_model()
+
+        segments_gen, info = model.transcribe(
+            audio_path,
+            language=language if language not in (None, 'auto') else None,
+            beam_size=5,
+            best_of=5,
+            word_timestamps=False,
+            vad_filter=True,
+            vad_parameters=dict(
+                min_silence_duration_ms=500,
+                speech_pad_ms=200,
+            ),
+        )
+
+        segments_data = [
+            (seg.start, seg.end, seg.text.strip())
+            for seg in segments_gen
+        ]
+
+        info_dict = {
+            "language": getattr(info, "language", None) or "en",
+            "duration": getattr(info, "duration", None),
+            "language_probability": getattr(info, "language_probability", 0.0),
+        }
+
+        return segments_data, info_dict
+
     @staticmethod
     def _extract_audio(video_path: str, output_path: str):
         """Extract audio from video using ffmpeg."""
