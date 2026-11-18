@@ -1,0 +1,51 @@
+# VidBrief Backend Dependencies
+# Python 3.11+
+
+# Web framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# Database
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.1
+
+# Redis & Job Queue
+redis==5.2.1
+rq==2.1.0
+
+# AI / LLM
+openai==1.59.5
+tiktoken==0.8.0
+
+# Transcript extraction
+httpx==0.28.1
+yt-dlp==2024.12.13
+
+# Audio transcription
+faster-whisper==1.1.0
+
+# PDF generation
+reportlab==4.2.5
+
+# Data validation
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# Utilities
+python-dotenv==1.0.1
+python-slugify==8.0.4
+
+# Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# File handling
+aiofiles==24.1.0
+filetype==1.2.0
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.25.0
+httpx==0.28.1

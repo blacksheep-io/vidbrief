@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+.venv/
+venv/
+.Python
+pip-log.txt
+
+# Node
+node_modules/
+dist/
+.vite/
+.next/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Storage (keep dirs via .gitkeep)
+storage/uploads/*
+storage/outputs/*
+storage/temp/*
+!storage/uploads/.gitkeep
+!storage/outputs/.gitkeep
+!storage/temp/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Docker
+volumes/
+
+# Models (whisper, etc.)
+*.bin
+*.pt
+
+# Misc
+*.log
+*.zip
