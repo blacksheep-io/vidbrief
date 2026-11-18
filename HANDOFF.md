@@ -203,8 +203,11 @@ npm.cmd run build # output goes to ../dist (repo root, gitignored)
 - Branch: `master`
 - Repo was initialized this session; baseline commit:
   **`44245a9`** `chore: baseline snapshot of existing VidBrief scaffold`.
-- Latest commit: see `git log -1` (pipeline milestone commit lands at the end
-  of this session). Never push unless the user explicitly asks.
+- Latest commit (pipeline milestone):
+  **`4508a44`** `feat: complete backend processing pipeline + test suite + docs`;
+  HEAD at time of writing **`712adc4`** (docs touch-up) — verify with
+  `git log -1`.
+- Never push unless the user explicitly asks.
 
 ## 12. Files modified during the latest session (pipeline milestone)
 
