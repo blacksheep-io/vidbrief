@@ -52,6 +52,8 @@ volumes/
 # Misc
 *.log
 *.zip
+*.db
+*.sqlite3
 
 # Build / test artifacts (kept at repo root for sandboxed environments)
 /dist/

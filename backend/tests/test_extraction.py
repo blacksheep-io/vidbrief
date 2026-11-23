@@ -121,3 +121,19 @@ def test_to_txt_formatting():
         full_text="A B",
     )
     assert result.to_txt() == "A\nB"
+
+
+# ── DownSub Provider tests ────────────────────────────────────────────────
+import pytest
+from app.services.extraction.downsub import DownSubProvider
+
+
+@pytest.mark.asyncio
+async def test_downsub_unconfigured():
+    provider = DownSubProvider(api_key="your-downsub-api-key-here")
+    assert await provider.is_available() is False
+    assert provider.supports_source("https://www.youtube.com/watch?v=dQw4w9WgXcQ") is True
+
+    with pytest.raises(RuntimeError, match="pending configuration"):
+        await provider.extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+

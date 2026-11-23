@@ -1,22 +1,29 @@
 import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-// Kept as plain .mjs (no TS) so Vite loads it natively without writing its
-// config-bundle temp dir into node_modules (blocked in sandboxed shells).
+// Plain .mjs (no TS) so Vite loads natively without writing to node_modules
 export default defineConfig({
-  plugins: [react()],
-  // Output and caches live at the repo root so sandboxed dev environments
-  // (which cannot write into node_modules or pre-existing subfolders) can
-  // still build. `.gitignore` covers ../dist and .vite-cache.
+  plugins: [react(), tailwindcss()],
   cacheDir: '../.vite-cache',
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    chunkSizeWarningLimit: 1000,
   },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
   },
 })

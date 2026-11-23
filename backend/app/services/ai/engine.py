@@ -64,6 +64,9 @@ class LLMProvider:
             elif self.provider == "google":
                 from google import genai
                 self._client = genai.Client(api_key=self.api_key)
+            elif self.provider == "anthropic":
+                import anthropic
+                self._client = anthropic.Anthropic(api_key=self.api_key)
             else:
                 raise ValueError(f"Unsupported LLM provider: {self.provider}")
         return self._client
@@ -97,7 +100,25 @@ class LLMProvider:
                 }
             )
             return response.text or ""
-        
+
+        elif self.provider == "anthropic":
+            system_content = next((m["content"] for m in messages if m["role"] == "system"), None)
+            user_messages = [
+                {"role": m["role"], "content": m["content"]}
+                for m in messages
+                if m["role"] != "system"
+            ]
+            response = client.messages.create(
+                model=self.model,
+                system=system_content if system_content else "",
+                messages=user_messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            if response.usage:
+                self.total_tokens += response.usage.input_tokens + response.usage.output_tokens
+            return response.content[0].text if response.content else ""
+
         return ""
 
 

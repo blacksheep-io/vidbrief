@@ -59,7 +59,12 @@ class PDFGenerator:
     """Render a :class:`GeneratedDocument` into a styled PDF file."""
 
     def __init__(self, font_dir: Optional[str | Path] = None):
-        font_path = Path(font_dir) if font_dir else Path(settings.PDF_FONT_DIR)
+        if font_dir:
+            font_path = Path(font_dir)
+        else:
+            bundled = Path(__file__).parent / "fonts"
+            cfg_path = Path(settings.PDF_FONT_DIR)
+            font_path = cfg_path if cfg_path.is_dir() else bundled
         self.font_dir = font_path
         self._fonts: dict[str, str] = {}
         self._register_fonts()

@@ -30,6 +30,7 @@ from app.services.extraction.base import (
     TranscriptResult,
 )
 from app.services.extraction.youtube import YouTubeProvider
+from app.services.extraction.downsub import DownSubProvider
 from app.services.pdf.generator import PDFGenerator
 from app.services.transcription.whisper_provider import WhisperProvider
 
@@ -60,9 +61,17 @@ def build_llm() -> LLMProvider:
             )
         return LLMProvider("google", settings.GOOGLE_API_KEY, settings.GOOGLE_MODEL)
 
+    if provider == "anthropic":
+        if not settings.ANTHROPIC_API_KEY:
+            raise RuntimeError(
+                "LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY is not configured. "
+                "Set it in the .env file."
+            )
+        return LLMProvider("anthropic", settings.ANTHROPIC_API_KEY, settings.ANTHROPIC_MODEL)
+
     raise RuntimeError(
         f"Unsupported LLM_PROVIDER '{settings.LLM_PROVIDER}'. "
-        "Supported providers: openai, google."
+        "Supported providers: openai, google, anthropic."
     )
 
 
@@ -81,6 +90,18 @@ async def extract_transcript(
     if job.source_type == SourceType.youtube:
         if not job.source_url:
             raise ValueError("YouTube job has no source_url.")
+
+        # Try DownSub first if configured
+        downsub = DownSubProvider()
+        if await downsub.is_available():
+            try:
+                logger.info("Extracting YouTube transcript via DownSub API...")
+                return await downsub.extract(job.source_url)
+            except Exception as exc:
+                logger.warning(
+                    f"DownSub extraction failed ({exc}), falling back to YouTubeProvider."
+                )
+
         youtube = YouTubeProvider()
         if not await youtube.is_available():
             raise RuntimeError(

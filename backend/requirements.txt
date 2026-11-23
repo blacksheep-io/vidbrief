@@ -18,6 +18,8 @@ rq==2.1.0
 
 # AI / LLM
 openai==1.59.5
+google-genai>=0.1.0
+anthropic>=0.40.0
 tiktoken==0.8.0
 
 # Transcript extraction

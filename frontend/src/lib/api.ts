@@ -1,20 +1,19 @@
 /* ============================================================
    VidBrief — API Client
-   Axios instance with interceptors and type-safe helpers
+   Type-safe helpers over the real backend contract. The backend returns
+   raw JSON objects (no envelope), so these functions return data directly.
    ============================================================ */
 
-import axios, {
-  type AxiosError,
-  type AxiosRequestConfig,
-  type AxiosResponse,
-} from "axios";
+import axios, { type AxiosError, type AxiosRequestConfig } from "axios";
 import type {
   ApiError,
-  ApiResponse,
   CreateJobPayload,
-  DocumentSection,
+  DocumentResponse,
+  DownloadFormat,
   Job,
-  TranscriptSegment,
+  JobListResponse,
+  TranscriptResponse,
+  UploadResponse,
 } from "@/types";
 
 /* ─── Axios Instance ─────────────────────────────────────── */
@@ -23,67 +22,41 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? "/api",
   timeout: 30_000,
   headers: {
-    "Content-Type": "application/json",
     Accept: "application/json",
   },
 });
 
-/* ─── Request Interceptor ────────────────────────────────── */
+/* ─── Error Normalization ────────────────────────────────── */
 
-api.interceptors.request.use(
-  (config) => {
-    // Attach auth token if present
-    const token = localStorage.getItem("vidbrief_token");
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+export function normalizeError(error: AxiosError | Error): ApiError {
+  if (axios.isAxiosError(error)) {
+    if (error.response) {
+      const data = error.response.data as { detail?: unknown } | undefined;
+      const detail = data?.detail;
+      let message = "An unexpected error occurred.";
+      if (typeof detail === "string") {
+        message = detail;
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        // FastAPI validation errors: [{ loc, msg, type }]
+        const first = detail[0] as { msg?: string };
+        if (first?.msg) message = first.msg;
+      }
+      return {
+        message,
+        status: error.response.status,
+        details: detail,
+      };
     }
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
-
-/* ─── Response Interceptor ───────────────────────────────── */
-
-api.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  (error: AxiosError<ApiError>) => {
-    const apiError = normalizeError(error);
-
-    // Global side-effects (e.g. toast) can hook here
-    if (apiError.status === 401) {
-      localStorage.removeItem("vidbrief_token");
-      // Optionally redirect to login
+    if (error.request) {
+      return {
+        message:
+          "Cannot reach the VidBrief server. Is the backend running on :8000?",
+        code: "NETWORK_ERROR",
+        status: 0,
+      };
     }
-
-    return Promise.reject(apiError);
-  },
-);
-
-/* ─── Error Helpers ──────────────────────────────────────── */
-
-export function normalizeError(error: AxiosError<ApiError>): ApiError {
-  if (error.response?.data) {
-    return {
-      success: false,
-      message:
-        error.response.data.message ?? "An unexpected error occurred.",
-      code: error.response.data.code,
-      details: error.response.data.details,
-      status: error.response.status,
-    };
   }
-
-  if (error.request) {
-    return {
-      success: false,
-      message: "Network error — please check your connection.",
-      code: "NETWORK_ERROR",
-      status: 0,
-    };
-  }
-
   return {
-    success: false,
     message: error.message || "An unexpected error occurred.",
     code: "UNKNOWN",
     status: 0,
@@ -91,127 +64,121 @@ export function normalizeError(error: AxiosError<ApiError>): ApiError {
 }
 
 export function isApiError(value: unknown): value is ApiError {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "success" in value &&
-    (value as ApiError).success === false
-  );
+  return typeof value === "object" && value !== null && "status" in value;
 }
 
-/* ─── Type-safe API Functions ────────────────────────────── */
+/* ─── Job endpoints ──────────────────────────────────────── */
 
-/**
- * Create a new processing job from a URL source.
- */
-export async function createJob(
-  payload: CreateJobPayload,
-): Promise<ApiResponse<Job>> {
-  const { data } = await api.post<ApiResponse<Job>>("/jobs", payload);
-  return data;
-}
-
-/**
- * Upload a file and create a processing job.
- * Reports progress via `onProgress` callback (0 → 100).
- */
+/** POST /uploads — upload an audio/video file (reports progress 0→100). */
 export async function uploadFile(
   file: File,
-  options: CreateJobPayload["options"],
   onProgress?: (percent: number) => void,
-): Promise<ApiResponse<Job>> {
+): Promise<UploadResponse> {
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("options", JSON.stringify(options));
 
   const config: AxiosRequestConfig = {
     headers: { "Content-Type": "multipart/form-data" },
-    timeout: 600_000, // 10 min for large uploads
+    timeout: 900_000, // 15 min for large uploads
     onUploadProgress: (event) => {
       if (event.total && onProgress) {
-        const percent = Math.round((event.loaded / event.total) * 100);
-        onProgress(percent);
+        onProgress(Math.round((event.loaded / event.total) * 100));
       }
     },
   };
 
-  const { data } = await api.post<ApiResponse<Job>>(
-    "/jobs/upload",
-    formData,
-    config,
-  );
+  const { data } = await api.post<UploadResponse>("/uploads", formData, config);
   return data;
 }
 
-/**
- * Fetch a single job by ID.
- */
-export async function getJob(id: string): Promise<ApiResponse<Job>> {
-  const { data } = await api.get<ApiResponse<Job>>(`/jobs/${id}`);
+/** POST /jobs — create a processing job from a URL or an uploaded file. */
+export async function createJob(payload: CreateJobPayload): Promise<Job> {
+  const { data } = await api.post<Job>("/jobs", payload);
   return data;
 }
 
-/**
- * Fetch the transcript segments for a job.
- */
-export async function getJobTranscript(
-  id: string,
-): Promise<ApiResponse<TranscriptSegment[]>> {
-  const { data } = await api.get<ApiResponse<TranscriptSegment[]>>(
-    `/jobs/${id}/transcript`,
-  );
-  return data;
-}
-
-/**
- * Fetch the generated document sections for a job.
- */
-export async function getJobDocument(
-  id: string,
-): Promise<ApiResponse<DocumentSection[]>> {
-  const { data } = await api.get<ApiResponse<DocumentSection[]>>(
-    `/jobs/${id}/document`,
-  );
-  return data;
-}
-
-/**
- * Download the generated output in a given format.
- * Returns a Blob for client-side download.
- */
-export async function downloadFile(
-  id: string,
-  format: "pdf" | "md" | "docx" | "txt" = "pdf",
-): Promise<Blob> {
-  const { data } = await api.get(`/jobs/${id}/download`, {
-    params: { format },
-    responseType: "blob",
+/** GET /jobs — list jobs, most recent first. */
+export async function listJobs(
+  skip = 0,
+  limit = 50,
+  status?: string,
+): Promise<JobListResponse> {
+  const { data } = await api.get<JobListResponse>("/jobs", {
+    params: { skip, limit, ...(status ? { status } : {}) },
   });
   return data;
 }
 
-/**
- * Retry a failed job.
- */
-export async function retryJob(id: string): Promise<ApiResponse<Job>> {
-  const { data } = await api.post<ApiResponse<Job>>(`/jobs/${id}/retry`);
+/** GET /jobs/{id} — full job details. */
+export async function getJob(id: string): Promise<Job> {
+  const { data } = await api.get<Job>(`/jobs/${id}`);
   return data;
 }
 
-/**
- * Delete a job and its associated files.
- */
-export async function deleteJob(id: string): Promise<ApiResponse<null>> {
-  const { data } = await api.delete<ApiResponse<null>>(`/jobs/${id}`);
+/** POST /jobs/{id}/retry — re-enqueue a failed job. */
+export async function retryJob(id: string): Promise<Job> {
+  const { data } = await api.post<Job>(`/jobs/${id}/retry`);
   return data;
 }
 
-/**
- * List all jobs for the current user, newest first.
- */
-export async function listJobs(): Promise<ApiResponse<Job[]>> {
-  const { data } = await api.get<ApiResponse<Job[]>>("/jobs");
+/** DELETE /jobs/{id} — delete the job and its files (204). */
+export async function deleteJob(id: string): Promise<void> {
+  await api.delete(`/jobs/${id}`);
+}
+
+/* ─── Content endpoints ──────────────────────────────────── */
+
+/** GET /jobs/{id}/transcript — transcript text + segments. */
+export async function getTranscript(id: string): Promise<TranscriptResponse> {
+  const { data } = await api.get<TranscriptResponse>(`/jobs/${id}/transcript`);
   return data;
+}
+
+/** GET /jobs/{id}/document — generated summary document. */
+export async function getDocument(id: string): Promise<DocumentResponse> {
+  const { data } = await api.get<DocumentResponse>(`/jobs/${id}/document`);
+  return data;
+}
+
+/** GET /jobs/{id}/download/{format} — download a generated file as a Blob. */
+export async function downloadFile(
+  id: string,
+  format: DownloadFormat,
+): Promise<{ blob: Blob; filename: string }> {
+  const { data, headers } = await api.get<Blob>(`/jobs/${id}/download/${format}`, {
+    responseType: "blob",
+    timeout: 120_000,
+  });
+  const filename = parseDownloadFilename(headers, format);
+  return { blob: data, filename };
+}
+
+/* ─── Helpers ────────────────────────────────────────────── */
+
+function parseDownloadFilename(
+  headers: Record<string, unknown>,
+  format: DownloadFormat,
+): string {
+  const disposition = headers["content-disposition"] as string | undefined;
+  if (disposition) {
+    const utfMatch = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    if (utfMatch) return decodeURIComponent(utfMatch[1]);
+    const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+    if (plainMatch) return plainMatch[1];
+  }
+  return `vidbrief-output.${format}`;
+}
+
+/** Trigger a client-side download of a Blob. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export default api;

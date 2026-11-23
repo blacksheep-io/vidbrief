@@ -1,131 +1,182 @@
 /* ============================================================
    VidBrief — Core Type Definitions
+   Mirrors the backend API contracts 1:1 (backend/app/schemas/job.py,
+   backend/app/models/job.py). The API returns raw JSON objects — there is
+   NO `{success, data}` envelope.
    ============================================================ */
 
-/** Possible states a processing job can be in */
+/** Where the source content comes from */
+export type SourceType = "youtube" | "upload";
+
+/** Possible states a processing job can be in (backend JobStatus enum) */
 export type JobStatus =
   | "pending"
-  | "downloading"
+  | "uploading"
+  | "extracting"
   | "transcribing"
-  | "generating"
+  | "processing"
+  | "generating_pdf"
   | "completed"
   | "failed";
 
-/** How deep the AI summary should go */
-export type ReadingDepth = "brief" | "standard" | "detailed" | "comprehensive";
+/** How deep the AI summary should go (backend ReadingDepth enum) */
+export type ReadingDepth = "quick_brief" | "smart_notes" | "detailed_notes";
 
-/** Where the source content comes from */
-export type SourceType = "youtube" | "upload" | "url";
+/** Source language selection (backend SourceLanguageEnum) */
+export type SourceLanguage = "auto" | "en" | "bn";
 
-/** Supported output / input languages */
-export type Language =
-  | "en"
-  | "bn"
-  | "hi"
-  | "es"
-  | "fr"
-  | "de"
-  | "ja"
-  | "ko"
-  | "zh"
-  | "ar"
-  | "pt"
-  | "ru";
+/** Output language selection (backend OutputLanguageEnum) */
+export type OutputLanguage = "same" | "en" | "bn";
 
-/** Granular processing stage within a job */
-export interface ProcessingStage {
-  id: string;
-  label: string;
-  description: string;
-  status: "waiting" | "active" | "completed" | "failed";
-  progress?: number;
-  startedAt?: string;
-  completedAt?: string;
-}
+/** Downloadable output formats (backend download endpoint path param) */
+export type DownloadFormat = "pdf" | "txt" | "srt";
 
-/** Options the user selects before submitting a job */
+/** Optional processing flags submitted with a job */
 export interface ProcessingOptions {
-  readingDepth: ReadingDepth;
-  language: Language;
-  includeTimestamps: boolean;
-  includeKeyTerms: boolean;
-  customPrompt?: string;
+  include_timestamps: boolean;
+  preserve_examples: boolean;
+  extract_definitions: boolean;
+  include_takeaways: boolean;
 }
 
-/** A single segment of a transcript */
-export interface TranscriptSegment {
-  id: string;
+/** Payload for POST /api/jobs (backend JobCreate schema) */
+export interface CreateJobPayload {
+  source_type: SourceType;
+  source_url?: string | null;
+  file_path?: string | null;
+  original_filename?: string | null;
+  reading_depth: ReadingDepth;
+  source_language: SourceLanguage;
+  output_language: OutputLanguage;
+  options: ProcessingOptions;
+}
+
+/** A single normalized transcript segment (backend transcription segments) */
+export interface TranscriptSegmentPayload {
   start: number;
   end: number;
   text: string;
-  speaker?: string;
-  confidence?: number;
+  speaker?: string | null;
+  language?: string | null;
 }
 
-/** A section of the generated document */
-export interface DocumentSection {
-  id: string;
-  type: "title" | "summary" | "key_points" | "detailed" | "terms" | "references" | "custom";
-  heading: string;
+/** Shape stored in Job.transcript_segments (JSON column) */
+export interface TranscriptSegments {
+  segments: TranscriptSegmentPayload[];
+}
+
+/** A document subsection (backend DocumentSection serialization) */
+export interface SummarySubsection {
+  title: string;
   content: string;
-  order: number;
 }
 
-/** The main Job model returned from the API */
+/** A document section (backend DocumentSection serialization) */
+export interface SummarySection {
+  title: string;
+  content: string;
+  section_type: string;
+  subsections: SummarySubsection[];
+}
+
+/** A definition extracted from the content */
+export interface Definition {
+  term: string;
+  definition: string;
+}
+
+/** Shape stored in Job.summary_sections (JSON column) */
+export interface SummarySections {
+  sections: SummarySection[];
+  definitions: Definition[];
+}
+
+/** A detected topic with its mention count */
+export interface Topic {
+  name: string;
+  mentioned_count: number;
+}
+
+/** The main Job model returned by the API (backend JobResponse schema) */
 export interface Job {
   id: string;
-  title: string;
+  source_type: SourceType;
+  source_url: string | null;
+  original_filename: string | null;
+  file_path: string | null;
   status: JobStatus;
-  sourceType: SourceType;
-  sourceUrl?: string;
-  sourceFileName?: string;
-  thumbnailUrl?: string;
-  duration?: number;
-  options: ProcessingOptions;
-  stages: ProcessingStage[];
-  progress: number;
-  transcript?: TranscriptSegment[];
-  document?: DocumentSection[];
-  errorMessage?: string;
-  createdAt: string;
-  updatedAt: string;
-  completedAt?: string;
+  reading_depth: ReadingDepth;
+  source_language: string | null;
+  output_language: string | null;
+  include_timestamps: boolean;
+  preserve_examples: boolean;
+  extract_definitions: boolean;
+  include_takeaways: boolean;
+
+  title: string | null;
+  duration_seconds: number | null;
+  detected_language: string | null;
+
+  transcript_text: string | null;
+  transcript_segments: TranscriptSegments | null;
+
+  summary_text: string | null;
+  summary_sections: SummarySections | null;
+  key_takeaways: string[] | null;
+  topics: Topic[] | null;
+
+  pdf_path: string | null;
+  txt_path: string | null;
+  srt_path: string | null;
+
+  error_message: string | null;
+
+  processing_started_at: string | null;
+  processing_completed_at: string | null;
+  token_usage: Record<string, unknown> | null;
+
+  created_at: string;
+  updated_at: string | null;
 }
 
-/** Payload for creating a new job from a URL */
-export interface CreateJobPayload {
-  sourceType: SourceType;
-  sourceUrl?: string;
-  options: ProcessingOptions;
+/** Response of POST /api/uploads */
+export interface UploadResponse {
+  file_path: string;
+  original_filename: string;
+  size_bytes: number;
 }
 
-/** Standard API success envelope */
-export interface ApiResponse<T> {
-  success: boolean;
-  data: T;
-  message?: string;
+/** Response of GET /api/jobs/{id}/transcript */
+export interface TranscriptResponse {
+  job_id: string;
+  title: string | null;
+  detected_language: string | null;
+  duration_seconds: number | null;
+  transcript_text: string;
+  transcript_segments: TranscriptSegments | null;
 }
 
-/** Standard API error shape */
+/** Response of GET /api/jobs/{id}/document */
+export interface DocumentResponse {
+  job_id: string;
+  title: string | null;
+  reading_depth: string;
+  summary_text: string;
+  summary_sections: SummarySections | null;
+  key_takeaways: string[] | null;
+  topics: Topic[] | null;
+}
+
+/** Response of GET /api/jobs */
+export interface JobListResponse {
+  jobs: Job[];
+  total: number;
+}
+
+/** Normalized API error */
 export interface ApiError {
-  success: false;
   message: string;
   code?: string;
-  details?: Record<string, string[]>;
+  details?: unknown;
   status: number;
-}
-
-/** Pagination metadata */
-export interface PaginationMeta {
-  page: number;
-  perPage: number;
-  total: number;
-  totalPages: number;
-}
-
-/** Paginated response envelope */
-export interface PaginatedResponse<T> {
-  success: boolean;
-  data: T[];
-  meta: PaginationMeta;
 }

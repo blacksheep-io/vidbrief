@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     DEBUG: bool = False
     SECRET_KEY: str = "change-me-in-production"
-    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:5173"]
+    CORS_ORIGINS: List[str] | str = ["http://localhost:3000", "http://localhost:5173"]
 
     # ── Database / Redis ──────────────────────────────────────────────────
     DATABASE_URL: str = "sqlite+aiosqlite:///./vidbrief.db"
@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o"
     GOOGLE_API_KEY: str = ""
     GOOGLE_MODEL: str = "gemini-1.5-pro"
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-3-5-haiku-20241022"
 
     # ── Whisper ───────────────────────────────────────────────────────────
     WHISPER_MODEL_SIZE: str = "base"
@@ -64,6 +66,13 @@ class Settings(BaseSettings):
     @classmethod
     def parse_cors_origins(cls, v: str | List[str]) -> List[str]:
         if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("[") and v.endswith("]"):
+                import json
+                try:
+                    return json.loads(v)
+                except Exception:
+                    pass
             return [origin.strip() for origin in v.split(",") if origin.strip()]
         return v
 
