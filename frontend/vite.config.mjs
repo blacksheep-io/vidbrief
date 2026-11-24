@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   cacheDir: '../.vite-cache',
   build: {
-    outDir: '../dist',
+    outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 1000,
   },
