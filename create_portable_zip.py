@@ -2,7 +2,9 @@ import os
 import zipfile
 from pathlib import Path
 
-ROOT_DIR = Path("C:/VidBrief").resolve()
+# Derived from this file's location — previously hardcoded to C:/VidBrief,
+# which made the "portable" package buildable only on one machine.
+ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_ZIP = ROOT_DIR / "vidbrief-portable.zip"
 
 EXCLUDE_DIRS = {
@@ -26,7 +28,7 @@ EXCLUDE_FILES = {
 def should_exclude(rel_path: Path) -> bool:
     parts = rel_path.parts
     for p in parts:
-        if p in EXCLUDE_DIRS:
+        if p in EXCLUDE_DIRS or p.startswith(".venv"):
             return True
         if p.startswith("vidbrief-tmp-"):
             return True

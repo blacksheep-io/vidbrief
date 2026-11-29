@@ -12,9 +12,9 @@ asyncpg==0.30.0
 aiosqlite==0.20.0
 alembic==1.14.1
 
-# Redis & Job Queue
+# Redis & Job Queue (custom Redis list queue — see DECISIONS.md D1;
+# rq was removed: it was pinned but never imported)
 redis==5.2.1
-rq==2.1.0
 
 # AI / LLM
 openai==1.59.5
@@ -40,9 +40,8 @@ pydantic-settings==2.7.1
 python-dotenv==1.0.1
 python-slugify==8.0.4
 
-# Security
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
+# Security: no auth dependencies — VidBrief has no authentication layer
+# (python-jose / passlib were pinned but never imported; removed).
 
 # File handling
 aiofiles==24.1.0
