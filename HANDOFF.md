@@ -24,7 +24,13 @@ VidBrief converts long-form video/audio content into publication-grade reading d
 
 ## 3. Verification & Test Summary
 
-- Backend pytest suite: **28/28 tests passed** in 0.50s (`run_tests.py`).
+- **Completion pass 2026-11-29 (Linux, independently re-verified):** a boot-blocking
+  FastAPI route bug (DELETE 204 + inferred response model) was found and fixed —
+  the server previously could not start at all; `run_tests.py` and
+  `create_portable_zip.py` were de-hardcoded from `C:/VidBrief`; dead deps
+  (`rq`, `python-jose`, `passlib`) removed. See DEVELOPMENT_STATUS.md §Completion Pass.
+- Backend pytest suite: **30/30 tests passed** (`run_tests.py`), incl. 2 new
+  app-boot regression tests; live smoke test: `/api/health` and `/api/jobs` → 200.
 - Frontend production build: **`tsc -b && vite build` exits 0** (~440ms).
 - PDF generator: Verified with Noto Sans Bengali TrueType font registration.
 - DownSub provider: Verified with API fallback and error handling.

@@ -348,7 +348,14 @@ async def download_file(
 
 
 # ── DELETE /api/jobs/{id} — delete job and associated files ──────────────
-@router.delete("/jobs/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+# response_model=None is required: with a 204 status, FastAPI asserts at
+# route registration if any response model is inferred (the `-> None`
+# annotation alone was enough to trigger it) — the app failed to boot.
+@router.delete(
+    "/jobs/{job_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_job(
     job_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
