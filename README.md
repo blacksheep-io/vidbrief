@@ -154,7 +154,7 @@ VidBrief comes with an automated test suite verifying extraction, AI chunking, P
 ```powershell
 py -3.12 run_tests.py
 ```
-**28/28 tests passed** in ~0.5s with zero external services required.
+**30/30 tests passed** in ~0.5s with zero external services required.
 
 ---
 

@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-Last updated: 2026-11-29 (completion & verification pass — see §Completion Pass)
+Last updated: 2026-12-11 (documentation accuracy pass; completion & verification pass 2026-11-29 — see §Completion Pass)
 
 ## Completion Pass — 2026-11-29
 
@@ -31,7 +31,7 @@ cleanly (93 files, 0.71 MB, no venv/node_modules leakage).
 - **Frontend UI:** Complete, responsive, editorial aesthetic with warm neutrals, dark mode, Framer Motion animations, YouTube input, drag-and-drop file uploader (MP4/MP3/WAV), real-time multi-stage pipeline status visualizer, multi-tab document reader (Smart Notes, Takeaways, Topics & Chapters, Transcript with timestamps), and library history drawer.
 - **Backend & Worker Pipeline:** Complete end-to-end processing with DownSub provider, yt-dlp fallback, faster-whisper transcription, hierarchical chunked AI summarization, ReportLab PDF typesetting with bundled Noto Sans Bengali TrueType fonts, and TXT/SRT export generation.
 - **Database & Queue:** Async SQLAlchemy with portable GUIDs and SQLite/PostgreSQL support, Alembic initial migration, Redis queue with worker loop.
-- **Testing:** 28/28 automated unit and pipeline tests passing.
+- **Testing:** 30/30 automated unit and pipeline tests passing (28 original + 2 app-boot regression tests).
 - **Portability:** Windows automated setup/start/stop scripts (`.bat` and `.ps1`), clean portable ZIP package (`vidbrief-portable.zip`), Docker Compose.
 
 ---
@@ -65,7 +65,7 @@ cleanly (93 files, 0.71 MB, no venv/node_modules leakage).
 
 ## Verified Deliverables
 
-1. Complete source code in workspace `C:\VidBrief`
+1. Complete source code in this repository (portable — no machine-specific path)
 2. `vidbrief-portable.zip` (clean 0.72 MB archive)
 3. Windows launch scripts: `setup.bat`, `start.bat`, `stop.bat`, `setup.ps1`, `start.ps1`, `stop.ps1`
 4. TrueType Bengali font bundled in `backend/app/services/pdf/fonts/`

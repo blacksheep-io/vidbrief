@@ -14,7 +14,7 @@ VidBrief converts long-form video/audio content into publication-grade reading d
 
 ## 2. Directory & Architecture
 
-- **Root:** `C:\VidBrief`
+- **Root:** repository root (portable — scripts derive paths from their own location)
 - **Frontend:** `frontend/` (React 19 + TypeScript + Vite + Tailwind CSS 4)
 - **Backend:** `backend/` (FastAPI + SQLAlchemy 2.0 async + Redis worker)
 - **Storage:** `storage/{uploads, outputs, temp}` (runtime storage)
